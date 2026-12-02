@@ -1,46 +1,181 @@
--- 1. 現場救火通關碼驗證函式（將通關碼隱藏於後端，不暴露於網頁原始碼）
-CREATE OR REPLACE FUNCTION public.verify_bypass_code(input_code text)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF auth.uid() IS NULL THEN
-    RETURN false;
-  END IF;
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>山樣子美食基地｜聖誕 Dress Code 穿搭大賞</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body { font-family: 'Noto Sans TC', sans-serif; background-color: #faf7f2; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-stone-800 pb-24">
 
-  RETURN upper(trim(coalesce(input_code, ''))) = 'XMAS2027';
-END;
-$$;
+  <!-- ==================== 活動設定區（敏感密碼與白名單已全數移至後端驗證） ==================== -->
+  <script>
+    const CONFIG = {
+      SUPABASE_URL: 'https://busztrwndoxlltqrftuf.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_291SlLjCiXN6GF14lhjXvg_7WtT2rIc',
+      
+      // 山樣子美食基地座標（嘉義市東區大雅路一段730號）
+      VENUE_LAT: 23.4810,
+      VENUE_LNG: 120.4536,
+      MAX_RADIUS_METERS: 1000,       // 允許上傳半徑：1 公里（1000 公尺）
+      FB_PAGE_URL: 'https://www.facebook.com/MountScapeSquare/',
 
-GRANT EXECUTE ON FUNCTION public.verify_bypass_code(text) TO authenticated;
+      // Banner 輪播圖片清單
+      BANNERS: [
+        'https://hotelday.com.tw/wp-content/uploads/2026/11/New-Project-2.png',
+        'https://hotelday.com.tw/wp-content/uploads/2026/11/New-Project-2.jpg'
+      ],
 
+      // 活動時間軸（12/24 00:00 開放以便最後上班日測試，統一以台灣時間 UTC+8 為準）
+      UPLOAD_START: '2026-12-24T00:00:00+08:00',
+      UPLOAD_END:   '2026-12-27T23:59:59+08:00',
+      VOTE_START:   '2026-12-24T00:00:00+08:00',
+      VOTE_END:     '2027-01-01T23:59:59+08:00'
+    };
+  </script>
 
--- 2. 管理員後台雙重驗證函式（同時驗證 Google 白名單信箱與後台密碼）
-CREATE OR REPLACE FUNCTION public.verify_admin_access(input_pwd text)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  user_email text;
-BEGIN
-  user_email := lower(coalesce(auth.jwt() ->> 'email', ''));
+  <!-- LINE / FB / IG 內建瀏覽器提示遮罩 -->
+  <div id="inAppWarning" class="hidden fixed inset-0 z-50 bg-black/85 text-white flex flex-col items-center justify-center p-6 text-center">
+    <div class="text-5xl mb-4">↗️</div>
+    <h2 class="text-xl font-bold mb-2">請使用外部瀏覽器開啟</h2>
+    <p class="text-sm text-stone-300 leading-relaxed max-w-xs">
+      偵測到您正使用 LINE 或社群 App 內建瀏覽器，Google 安全政策將無法在此環境進行帳號登入。<br><br>
+      請點擊畫面右上角或右下角的 <span class="text-amber-400 font-bold">「⋯」或分享圖示</span>，選擇 <span class="text-amber-400 font-bold">「使用預設瀏覽器 / Safari / Chrome 開啟」</span>。
+    </p>
+  </div>
 
-  IF user_email NOT IN (
-    'chanyeemd@gmail.com',
-    'vs115566@gmail.com',
-    'mss20241215@gmail.com',
-    'vanqi981456@gmail.com',
-    'chanyeepic@gmail.com'
-  ) THEN
-    RETURN false;
-  END IF;
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-red-800 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="font-black tracking-wide text-base sm:text-lg flex items-center gap-2">
+        <span>🎄</span>
+        <span>山樣子美食基地｜聖誕派對</span>
+      </div>
+      <div id="authArea">
+        <button onclick="loginWithGoogle()" class="bg-white hover:bg-stone-100 text-stone-800 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full shadow flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+          <span>Google 登入</span>
+        </button>
+      </div>
+    </div>
+  </header>
 
-  RETURN coalesce(input_pwd, '') = 'MOUNT2027';
-END;
-$$;
+  <!-- 主內容容器 -->
+  <main class="max-w-5xl mx-auto px-4 pt-4">
 
-GRANT EXECUTE ON FUNCTION public.verify_admin_access(text) TO authenticated;
+    <!-- 活動主視覺輪播 Banner（支援滑動切換多張資訊，2:1 比例） -->
+    <div class="w-full aspect-[2/1] bg-gradient-to-r from-red-900 via-red-800 to-emerald-900 rounded-2xl overflow-hidden shadow-lg mb-4 relative group">
+      <div id="bannerTrack" class="w-full h-full flex overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"></div>
+
+      <!-- 左右切換按鈕（電腦版滑鼠移入顯示） -->
+      <button type="button" onclick="moveBanner(-1)" aria-label="上一張"
+              class="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white absolute left-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition">
+        ‹
+      </button>
+      <button type="button" onclick="moveBanner(1)" aria-label="下一張"
+              class="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition">
+        ›
+      </button>
+
+      <!-- 底部圓點指示器 -->
+      <div id="bannerDots" class="absolute bottom-2.5 inset-x-0 flex justify-center gap-1.5 z-10"></div>
+    </div>
+
+    <!-- 活動狀態資訊條 -->
+    <div id="statusBanner" class="bg-white border border-stone-200 rounded-xl p-3.5 mb-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+      <div id="eventStatusText" class="font-medium text-stone-700">載入活動狀態中...</div>
+      <div id="userVoteStatus" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full self-start sm:self-auto">
+        登入 Google 每天可投 1 票
+      </div>
+    </div>
+
+    <!-- 功能切換標籤（前台投票牆 / 審核後台） -->
+    <div id="adminBanner" class="hidden bg-amber-100 border border-amber-400 text-amber-900 p-3 rounded-xl mb-4 flex items-center justify-between">
+      <span class="font-bold text-sm">🛠️ 管理員審核模式已開啟</span>
+      <button onclick="exitAdmin()" class="text-xs bg-amber-800 text-white px-3 py-1 rounded-lg">返回前台</button>
+    </div>
+
+    <!-- ==================== 前台視圖：整齊對齊網格投票牆 ==================== -->
+    <section id="gallerySection">
+      <!-- 專屬拉票置頂區塊（當網址帶有 ?id=xxx 時顯示） -->
+      <div id="featuredEntryContainer" class="hidden mb-6"></div>
+
+      <!-- 固定比例切齊網格列表 -->
+      <div id="entriesGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5"></div>
+      <div id="emptyState" class="hidden text-center py-16 text-stone-400">
+        <p class="text-4xl mb-2">🎅</p>
+        <p class="font-medium">目前還沒有通過審核的穿搭照片，快來搶頭香！</p>
+      </div>
+    </section>
+
+    <!-- ==================== 後台視圖：照片審核區（不顯示個資電話） ==================== -->
+    <section id="adminSection" class="hidden">
+      <div class="flex gap-2 mb-4">
+        <button onclick="loadAdminEntries('pending')" class="bg-amber-600 text-white text-sm font-bold px-4 py-2 rounded-lg">待審核</button>
+        <button onclick="loadAdminEntries('approved')" class="bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-lg">已通過</button>
+        <button onclick="loadAdminEntries('rejected')" class="bg-stone-600 text-white text-sm font-bold px-4 py-2 rounded-lg">已退回</button>
+      </div>
+      <div id="adminList" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- 底部懸浮按鈕：我要報名上傳 -->
+  <div id="floatingUploadBar" class="fixed bottom-4 inset-x-0 px-4 z-20 flex justify-center pointer-events-none">
+    <button onclick="openUploadModal()" class="pointer-events-auto bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white font-bold px-6 py-3.5 rounded-full shadow-xl flex items-center gap-2 text-sm sm:text-base transition transform active:scale-95">
+      <span>📸</span>
+      <span id="uploadBtnLabel">現場穿搭報名上傳</span>
+    </button>
+  </div>
+
+  <!-- ==================== 彈窗 1：現場上傳報名表單 ==================== -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative my-8">
+      <button onclick="closeModal('uploadModal')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-700 text-xl font-bold">✕</button>
+      <h2 class="text-xl font-black text-red-800 mb-1">🎄 聖誕 Dress Code 報名</h2>
+      <p class="text-xs text-stone-500 mb-4">每人限投稿 1 張照片，審核通過後即公開開放親友投票！</p>
+
+      <!-- 定位驗證狀態框 -->
+      <div id="geoCheckBox" class="bg-stone-100 rounded-xl p-3.5 mb-4 text-sm">
+        <div id="geoStatusMsg" class="font-medium text-stone-700">📍 正在確認您是否位於山樣子美食基地 1 公里範圍內...</div>
+        <!-- 定位失敗時的現場救火通關碼輸入區 -->
+        <div id="staffBypassBox" class="hidden mt-3 pt-3 border-t border-stone-200">
+          <p class="text-xs text-stone-500 mb-2">定位無法取得？請洽市集服務台人員輸入現場通關碼：</p>
+          <div class="flex gap-2">
+            <input type="text" id="bypassInput" placeholder="輸入現場通關碼" class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm w-full uppercase" />
+            <button type="button" id="bypassVerifyBtn" onclick="verifyBypassCode()" class="bg-stone-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">驗證</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 報名表單（定位通過後解鎖） -->
+      <form id="entryForm" onsubmit="submitEntry(event)" class="hidden space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">參賽暱稱（將公開顯示於照片下方）*</label>
+          <input type="text" id="authorName" required maxlength="20" placeholder="例如：聖誕小精靈" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">聯絡電話（僅供得獎通知使用，絕不公開）*</label>
+          <input type="tel" id="authorPhone" required placeholder="例如：0912345678" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">穿搭宣言 / 聖誕祝福（選填）</label>
+          <input type="text" id="entryCaption" maxlength="80" placeholder="寫一句拉票宣言吧！" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">選擇現場自拍照（需符合 Dress Code）*</label>
+          <input type="file" id="photoFile" accept="image/*" required onchange="previewImage(event)" class="w-full text-xs text-stone-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-red-50 file:text-red-700 hover:file:bg-red-100" />
+          <img id="imagePreview" class="hidden mt-2 w-full max-h-48 object-contain rounded-lg border border-stone-200 bg-stone-50" />
+        </div>
+
+        <!-- 強制勾選肖像權行銷授權 -->
+        <label class="flex items-start gap-2 bg-amber-50 p-3 rounded-lg border border-amber-200 cursor-pointer">
+          <input type="checkbox" id="marketingConsent" required class="mt-0.5 accent-red-700" />
+          <span class="text-xs text
